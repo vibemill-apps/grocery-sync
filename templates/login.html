@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Grocery List - Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container login-container">
+        <h1 class="app-title">🥑 Shared Grocery List</h1>
+        <div class="login-card">
+            <h2>Enter your name to join</h2>
+            <form method="POST">
+                <input type="text" name="display_name" placeholder="Your name (e.g. Alice)" required autofocus>
+                <button type="submit" class="btn btn-primary">Join the List</button>
+            </form>
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <div class="flash-messages">
+                        {% for msg in messages %}
+                            <div class="flash flash-error">{{ msg }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+</body>
+</html>
+<!-- good enough -->
