@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Grocery List</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="app-header">
+            <h1 class="app-title">🥑 Shared Grocery List</h1>
+            <div class="user-info">
+                <span>Hi, <strong>{{ current_user.display_name }}</strong>!</span>
+                <a href="{{ url_for('logout') }}" class="btn btn-small btn-outline">Logout</a>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for msg in messages %}
+                        <div class="flash flash-info">{{ msg }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Add Item Form -->
+        <div class="add-item-card">
+            <h3>Add an item</h3>
+            <form action="{{ url_for('add_item') }}" method="POST" class="add-form">
+                <div class="form-row">
+                    <input type="text" name="name" placeholder="Item name (e.g. milk)" required>
+                    <input type="text" name="quantity" placeholder="Qty (e.g. 1 gallon)" value="1">
+                    <input type="text" name="category" placeholder="Category (e.g. Dairy)" list="categories">
+                    <datalist id="categories">
+                        <option value="Dairy">
+                        <option value="Produce">
+                        <option value="Meat">
+                        <option value="Bakery">
+                        <option value="Pantry">
+                        <option value="Frozen">
+                        <option value="Beverages">
+                        <option value="Other">
+                    </datalist>
+                    <button type="submit" class="btn btn-primary">+ Add</button>
+                </div>
+                <div class="form-row">
+                    <input type="text" name="notes" placeholder="Notes (optional)">
+                </div>
+            </form>
+        </div>
+
+        <!-- Filter & Sort -->
+        <div class="controls">
+            <div class="filter-group">
+                <strong>Filter:</strong>
+                <a href="{{ url_for('index', filter='all', sort=sort) }}" class="btn btn-small {% if filter == 'all' %}btn-active{% endif %}">All</a>
+                <a href="{{ url_for('index', filter='unclaimed', sort=sort) }}" class="btn btn-small {% if filter == 'unclaimed' %}btn-active{% endif %}">Unclaimed</a>
+                <a href="{{ url_for('index', filter='claimed', sort=sort) }}" class="btn btn-small {% if filter == 'claimed' %}btn-active{% endif %}">Claimed</a>
+                <a href="{{ url_for('index', filter='purchased', sort=sort) }}" class="btn btn-small {% if filter == 'purchased' %}btn-active{% endif %}">Purchased</a>
+            </div>
+            <div class="sort-group">
+                <strong>Sort:</strong>
+                <a href="{{ url_for('index', filter=filter, sort='category') }}" class="btn btn-small {% if sort == 'category' %}btn-active{% endif %}">Category</a>
+                <a href="{{ url_for('index', filter=filter, sort='name') }}" class="btn btn-small {% if sort == 'name' %}btn-active{% endif %}">Name</a>
+                <a href="{{ url_for('index', filter=filter, sort='recent') }}" class="btn btn-small {% if sort == 'recent' %}btn-active{% endif %}">Recent</a>
+            </div>
+        </div>
+
+        <!-- Item List -->
+        <div class="item-grid">
+            {% for item in items %}
+                <div class="item-card {% if item.purchased %}purchased{% endif %}">
+                    <div class="item-header">
+                        <span class="item-name">{{ item.name }}</span>
+                        <span class="item-category badge">{{ item.category }}</span>
+                    </div>
+                    <div class="item-details">
+                        <span class="item-qty">📦 {{ item.quantity }}</span>
+                        {% if item.added_by %}
+                            <span class="item-added-by">➕ {{ item.added_by.display_name }}</span>
+                        {% endif %}
+                        {% if item.claimed_by %}
+                            <span class="item-claimed">🙋 {{ item.claimed_by.display_name }}</span>
+                        {% endif %}
+                        {% if item.purchased_by %}
+                            <span class="item-purchased-by">✅ {{ item.purchased_by.display_name }}</span>
+                        {% endif %}
+                    </div>
+                    {% if item.notes %}
+                        <div class="item-notes">{{ item.notes }}</div>
+                    {% endif %}
+                    
+                    <!-- Action buttons -->
+                    <div class="item-actions">
+                        {% if not item.purchased %}
+                            {% if item.claimed_by is none %}
+                                <form action="{{ url_for('claim_item', item_id=item.id) }}" method="POST" style="display:inline;">
+                                    <button type="submit" class="btn btn-small btn-claim">🙋 Claim</button>
+                                </form>
+                            {% elif item.claimed_by_id == current_user.id %}
+                                <form action="{{ url_for('unclaim_item', item_id=item.id) }}" method="POST" style="display:inline;">
+                                    <button type="submit" class="btn btn-small btn-outline">🙅 Unclaim</button>
+                                </form>
+                            {% else %}
+                                <span class="claimed-label">Claimed by {{ item.claimed_by.display_name }}</span>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if not item.purchased %}
+                            <form action="{{ url_for('purchase_item', item_id=item.id) }}" method="POST" style="display:inline;">
+                                <button type="submit" class="btn btn-small btn-purchase">✅ Buy</button>
+                            </form>
+                        {% else %}
+                            <form action="{{ url_for('unpurchase_item', item_id=item.id) }}" method="POST" style="display:inline;">
+                                <button type="submit" class="btn btn-small btn-outline">↩️ Undo</button>
+                            </form>
+                        {% endif %}
+
+                        <!-- Price lookup -->
+                        <button class="btn btn-small btn-price" onclick="lookupPrice('{{ item.name }}', {{ item.id }})">💲 Price</button>
+                        
+                        <!-- Edit -->
+                        <button class="btn btn-small btn-edit" onclick="editItem({{ item.id }}, '{{ item.name }}', '{{ item.quantity }}', '{{ item.category }}', '{{ item.notes }}')">✏️ Edit</button>
+
+                        <!-- Delete -->
+                        <form action="{{ url_for('delete_item', item_id=item.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Remove {{ item.name }} from the list?');">
+                            <button type="submit" class="btn btn-small btn-delete">🗑️</button>
+                        </form>
+                    </div>
+
+                    <!-- Price display -->
+                    <div id="price-{{ item.id }}" class="price-info"></div>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <p>🛒 Your grocery list is empty. Add an item above!</p>
+                </div>
+            {% endfor %}
+        </div>
+
+        <!-- Edit Modal -->
+        <div id="editModal" class="modal" style="display:none;">
+            <div class="modal-content">
+                <span class="modal-close" onclick="closeEditModal()">&times;</span>
+                <h3>Edit Item</h3>
+                <form id="editForm" method="POST">
+                    <input type="text" name="name" id="edit-name" required>
+                    <input type="text" name="quantity" id="edit-quantity">
+                    <input type="text" name="category" id="edit-category" list="categories">
+                    <input type="text" name="notes" id="edit-notes">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function editItem(id, name, quantity, category, notes) {
+            document.getElementById('edit-name').value = name;
+            document.getElementById('edit-quantity').value = quantity;
+            document.getElementById('edit-category').value = category;
+            document.getElementById('edit-notes').value = notes;
+            document.getElementById('editForm').action = '/items/' + id + '/edit';
+            document.getElementById('editModal').style.display = 'block';
+        }
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+        window.onclick = function(event) {
+            const modal = document.getElementById('editModal');
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        function lookupPrice(itemName, itemId) {
+            fetch('/api/prices?item=' + encodeURIComponent(itemName))
+                .then(response => response.json())
+                .then(data => {
+                    let html = '<div class="price-list">';
+                    if (data.prices && data.prices.length > 0) {
+                        data.prices.forEach(p => {
+                            if (p.price !== null) {
+                                html += '<span class="price-store">' + p.store + ': $' + p.price.toFixed(2) + '</span> ';
+                            } else {
+                                html += '<span class="price-store">No price data for "' + itemName + '"</span>';
+                            }
+                        });
+                    } else {
+                        html += '<span>No price data available.</span>';
+                    }
+                    html += '</div>';
+                    document.getElementById('price-' + itemId).innerHTML = html;
+                })
+                .catch(err => {
+                    document.getElementById('price-' + itemId).innerHTML = '<span class="error">Could not fetch prices.</span>';
+                });
+        }
+    </script>
+</body>
+</html>
